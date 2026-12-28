@@ -1,6 +1,6 @@
 # 🛡️ VulnPrio AI
 
-![python](https://img.shields.io/badge/python-3.9%2B-blue) ![license](https://img.shields.io/badge/use-defensive%20only-red)
+[![Tests](https://github.com/Ahanti05/vulnprio-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/Ahanti05/vulnprio-ai/actions/workflows/tests.yml) ![python](https://img.shields.io/badge/python-3.9%2B-blue) ![license](https://img.shields.io/badge/use-defensive%20only-red)
 
 ### AI-Based Vulnerability Prioritization & Attack-Path Analysis
 *A context-aware approach to cybersecurity risk assessment and remediation*
