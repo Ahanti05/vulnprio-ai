@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="FixFirst shows how an attacker could reach sensitive data and which security bugs to fix first.">
+<title>FixFirst: What should we fix first?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%226%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M7%206h8v14h19v9H15v13H7z%22%20fill%3D%22%23111%22/%3E%3Cpath%20d%3D%22M19%206h23l-4%209H19z%22%20fill%3D%22%23E0364F%22/%3E%3C/svg%3E">
+<style>
+:root{--bg:#F7F8FA;--paper:#fff;--ink:#0F1420;--soft:#566075;--line:#E3E6EC;--blue:#1456E0;--on:#fff;--red:#C4243A;--green:#137A52;--amber:#8A5A00;--edge:#C9CEDA}
+:root[data-theme=dark]{--bg:#0B1020;--paper:#131A2E;--ink:#E6E9F2;--soft:#97A1C0;--line:#26314F;--blue:#38BDF8;--on:#041424;--red:#F43F5E;--green:#34D399;--amber:#FBBF24;--edge:#394463}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,Segoe UI,sans-serif;transition:background .25s,color .25s}
+[hidden]{display:none!important}
+h1{font:700 clamp(1.7rem,3.6vw,2.4rem)/1.2 system-ui,Segoe UI,sans-serif;margin-bottom:10px}
+h2{font:700 1.25rem system-ui,Segoe UI,sans-serif;margin:30px 0 10px}
+h3{font-size:1.02rem}
+a{color:var(--blue)}
+ul,ol{padding-left:20px}
+.soft{color:var(--soft)}
+.btn{border:1px solid var(--line);background:var(--paper);color:var(--ink);font:600 .92rem system-ui,sans-serif;padding:9px 16px;border-radius:8px;cursor:pointer;transition:transform .12s,border-color .2s}
+.btn:hover{border-color:var(--blue);transform:translateY(-1px)}
+.btn.main{background:var(--blue);border-color:var(--blue);color:var(--on)}
+input,select{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-width:100%}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;align-items:center}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+#login .box{width:min(400px,100%);padding:28px}
+#login input{width:100%;margin:6px 0}
+#loginMsg{color:var(--red);min-height:26px}
+header{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 20px}
+header b{font:700 1.2rem system-ui,Segoe UI,sans-serif;margin-right:14px}
+.nav{border:0;background:none;color:var(--soft);font:inherit;padding:7px 11px;border-radius:8px;cursor:pointer}
+.nav.on{background:var(--bg);color:var(--ink);font-weight:700}
+.right{margin-left:auto;display:flex;gap:8px;align-items:center}
+main{max-width:1080px;margin:auto;padding:32px 20px 60px}
+.page{display:none}.page.on{display:block;animation:in .35s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.flow button{flex:1 1 160px;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.flow button:hover{border-color:var(--blue)}
+.flow i{font-style:normal;color:var(--blue);font-weight:800;display:block}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:28px;text-align:center;background:var(--paper);cursor:pointer}
+.drop.over{border-color:var(--blue)}
+.stat b{display:block;font:700 1.8rem system-ui,Segoe UI,sans-serif}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;border:1px solid currentColor;border-radius:99px;padding:1px 9px;white-space:nowrap}
+.Critical{color:var(--red)}.High{color:var(--amber)}.Medium{color:var(--blue)}.Low{color:var(--soft)}
+svg{width:100%;height:auto;display:block}
+.edge{fill:none;stroke:var(--edge);stroke-width:1.3}
+.edge.hot{stroke:var(--red);stroke-width:2.4;stroke-dasharray:8 6;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.node{cursor:pointer}.node circle{stroke:var(--paper);stroke-width:3}.node:hover circle{stroke:var(--ink)}
+.node text{font-size:15px;text-anchor:middle;fill:var(--ink)}
+.walker{transition:transform 1.3s ease-in-out}
+.hop{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 10px;margin:3px 0;background:var(--bg)}
+details{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600}
+details p,details ol,details ul{margin-top:8px}
+.item.done summary{opacity:.55;text-decoration:line-through}
+.table{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+pre{overflow:auto;background:var(--bg);border-radius:8px;padding:12px;font-size:.82rem;margin-top:8px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:700px){header{position:static;padding:10px 14px}.right{margin-left:0;flex-wrap:wrap;width:100%}#find{width:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{header,.bar,.noprint{display:none!important}body{background:#fff;color:#000}.page.on{animation:none}}
+h1,h2{letter-spacing:-.025em}
+.box,details,.table,.drop{border-radius:10px}
+header{padding:10px 24px;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(8px)}
+.nav{font-size:.93rem;border-radius:0;border-bottom:2px solid transparent}
+.nav.on{background:none;border-bottom-color:var(--blue)}
+.nav span{color:var(--blue);font-weight:700;margin-right:5px;font-size:.8rem}
+#find{width:170px;padding:7px 11px}
+.stat b{font-variant-numeric:tabular-nums}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:36px;border-top:1px solid var(--line);padding-top:18px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.split #info .box{margin-top:0!important}
+.barrow{display:grid;grid-template-columns:80px 1fr 30px;gap:10px;align-items:center;margin:6px 0}
+.barrow div{height:8px;border-radius:9px;background:var(--line)}.barrow i{display:block;height:100%;border-radius:9px;background:currentColor;transition:width .6s}
+.effect{border-color:var(--green);margin-bottom:12px}
+@media(max-width:900px){.split,.hero,.two,.auth{grid-template-columns:1fr!important}.steps{grid-template-columns:1fr 1fr!important}.row{grid-template-columns:1fr!important}}
+.logo{width:34px;height:34px;flex:none}
+.brand{display:flex;align-items:center;gap:10px;margin-right:14px}header .brand b{margin:0}
+#bar{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--red),var(--blue),var(--green));z-index:20}
+.glow{position:fixed;width:600px;height:600px;border-radius:50%;pointer-events:none;z-index:-1;background:radial-gradient(circle,color-mix(in srgb,var(--blue) 12%,transparent),transparent 65%);transform:translate(-50%,-50%);left:50%;top:20%;transition:left .25s ease-out,top .25s ease-out}
+body{position:relative;z-index:0;overflow-x:hidden}
+.box,details,.table,.drop{border-radius:16px}
+.box{transition:transform .2s,border-color .2s,box-shadow .2s}
+.flow .box:hover,.lift:hover{transform:translateY(-6px);border-color:var(--blue);box-shadow:0 14px 40px rgba(0,0,0,.3)}
+.btn{border-radius:10px}
+.btn.hot{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 24px rgba(244,63,94,.35)}
+h1.huge{font-size:clamp(2.1rem,4.8vw,3.4rem);line-height:1.1;letter-spacing:-.03em}
+.shine{background:linear-gradient(90deg,var(--red),var(--amber),var(--red));background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5s linear infinite}
+@keyframes shine{to{background-position:200%}}
+.auth{width:min(1060px,100%);display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+#login .auth .box{width:100%}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.heroSvg text{fill:var(--ink);font-size:12px;text-anchor:middle}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.big{font:800 3rem/1.15 ui-monospace,Consolas,monospace}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px}
+.step{cursor:pointer;text-align:left;color:var(--ink);font:inherit;padding:14px}
+.step.on{border-color:var(--red);box-shadow:0 0 24px rgba(244,63,94,.25)}
+.step em{display:block;color:var(--red);font-style:normal;font-weight:800}
+#stepText{min-height:210px}
+.eg{border-left:4px solid var(--amber);padding-left:12px;margin:12px 0 16px}
+.row{display:grid;grid-template-columns:150px 1fr 56px;gap:14px;align-items:center;margin:12px 0}
+.meter{height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 14px}
+.row .meter{margin:0;height:20px}
+.meter i{display:block;height:100%;width:0;border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+#risk{background:linear-gradient(90deg,var(--amber),var(--red))}
+.page.on>.box,.page.on>.grid,.page.on>.two{animation:in .5s both}
+#toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,160px);background:var(--paper);border:1px solid var(--green);padding:12px 20px;border-radius:12px;transition:transform .3s;z-index:30;max-width:90vw}
+#toast.show{transform:translate(-50%,0)}
+.spark{position:fixed;width:8px;height:8px;border-radius:2px;pointer-events:none;z-index:40}
+footer{border-top:1px solid var(--line);padding:24px 20px;color:var(--soft);font-size:.86rem;text-align:center}
+@media print{.pager{display:none!important}}
+/* outline look: no solid fills; pop up and highlight the border on hover */
+.btn,.btn.main,.btn.hot,.nav,.nav.on,.step,.step.on{background:transparent;box-shadow:none;border:1.5px solid var(--line);color:var(--ink);transition:transform .15s,border-color .15s,box-shadow .15s}
+.nav{border-radius:8px;margin:2px}
+.btn.main,.nav.on,.step.on{border-color:var(--blue);color:var(--blue)}
+.btn.hot{border-color:var(--red);color:var(--red)}
+.btn:hover,.nav:hover,.step:hover,.flow .box:hover{transform:translateY(-3px);border-color:var(--blue);box-shadow:0 8px 18px rgba(0,0,0,.25)}
+.btn.hot:hover{border-color:var(--red)}
+.btn:active,.nav:active,.step:active{transform:translateY(0);box-shadow:none}
+.nav span{color:inherit}
+.shine{background:none;color:var(--red);animation:none}
+.step em,.flow i{color:inherit}
+#risk{background:var(--red)}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="auth">
+    <div><div class="brand" style="margin-bottom:22px"><svg class="logo" style="width:56px;height:56px" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 6h8v14h19v9H15v13H7z" fill="currentColor"/><path d="M19 6h23l-4 9H19z" fill="#E0364F"/></svg><b style="font-size:1.5rem">FixFirst</b></div>
+      <h1 class="huge">What should we fix <span class="shine">first</span>, and why?</h1>
+      <p class="soft" style="margin:14px 0 20px">See how a hacker could reach your data, and which fix closes the road.</p>
+      <div class="box"><svg class="heroSvg" viewBox="0 0 420 240" role="img" aria-label="A hacker path from the internet to the HR database"></svg></div>
+    </div>
+    <form class="box" id="form">
+    <h1>Welcome</h1>
+    <p class="soft">Log in to find the attack path and your first fix.</p>
+    <input id="user" autocomplete="username" placeholder="Username" aria-label="Username">
+    <input id="pass" type="password" autocomplete="current-password" placeholder="Password (6 or more characters)" aria-label="Password">
+    <label class="soft" style="font-size:.85rem"><input type="checkbox" id="showpass" style="width:auto"> Show password</label>
+    <p id="loginMsg" role="alert"></p>
+    <div class="bar" style="margin-top:0"><button class="btn main" type="submit">Log in</button><button class="btn" type="button" id="signup">Create account</button><button class="btn" type="button" id="guest">Skip login</button></div>
+    <p class="soft" style="font-size:.82rem">Demo sign-in only. The account is saved in this browser and does not protect data like a real server login. Do not reuse an important password.</p>
+    <div class="bar" style="margin-bottom:0"><button class="btn" type="button" data-theme-toggle></button></div>
+  </form>
+  </div>
+</div>
+
+<div id="app" hidden>
+<header><div class="brand"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 6h8v14h19v9H15v13H7z" fill="currentColor"/><path d="M19 6h23l-4 9H19z" fill="#E0364F"/></svg><b>FixFirst</b></div><nav id="nav"></nav>
+  <div class="right"><input id="find" type="search" placeholder="Search bugs" aria-label="Search bugs"><span id="who" class="soft"></span><button class="btn" data-theme-toggle></button><button class="btn" id="logout">Log out</button></div></header>
+<main>
+
+<section class="page" data-title="Start">
+  <div class="hero">
+    <div><h1 class="huge">What should we fix <span class="shine">first</span>, and why?</h1>
+      <p class="soft" style="margin:16px 0 0">FixFirst ranks security bugs by how dangerous they are for <b>your</b> network. It draws the hacker's route, shows the data at risk and tells you how to fix it.</p>
+      <div class="bar"><button class="btn" data-go="2">See the hacker route</button><button class="btn" data-go="1">Upload my files</button><a class="btn" style="text-decoration:none" href="https://vulnprio-dashboard.onrender.com" target="_blank" rel="noopener">Live dashboard</a></div></div>
+    <div class="box"><svg class="heroSvg" viewBox="0 0 420 240" role="img" aria-label="A hacker path from the internet to the HR database"></svg></div>
+  </div>
+  <h2>The problem</h2>
+  <p class="soft" style="margin-bottom:14px">There are more security bugs than time to fix them. A general severity score ignores where the bug sits.</p>
+  <div class="two">
+    <div class="box lift"><span class="tag Low">Bug A · test computer, no internet</span><div class="big" data-count="9.8">9.8</div><p>Looks scary, but a hacker can hardly reach it.</p><p style="color:var(--green);font-weight:700">Real danger: low</p></div>
+    <div class="box lift" style="border-color:var(--red)"><span class="tag Critical">Bug B · public website → customer data</span><div class="big Critical" data-count="7.5">7.5</div><p>Lower score, but it opens a road to your data.</p><p style="color:var(--red);font-weight:700">Real danger: high</p></div>
+  </div>
+  <p class="soft" style="font-size:.85rem;margin-top:8px">An illustrative example of why the order matters.</p>
+  <h2>How it works</h2>
+  <p class="soft" style="margin-bottom:14px">Like a hospital emergency room, the most dangerous case is treated first. Follow one bug through five steps.</p>
+  <div class="steps" id="how"></div><div class="box" id="stepText" aria-live="polite"></div>
+  <h2>What you do here</h2>
+  <div class="flow">
+    <button class="box" data-go="1"><i>1. Add files</i>Add your network file, or load the demo.</button>
+    <button class="box" data-go="2"><i>2. See the route</i>Watch the routes to sensitive data.</button>
+    <button class="box" data-go="3"><i>3. Fix bugs</i>Follow the priority list and try each fix.</button>
+    <button class="box" data-go="4"><i>4. Get report</i>Save or print the plan.</button>
+  </div>
+  <h2>Right now</h2><div id="overview"></div>
+  <h2>Bugs by priority</h2><div class="box" id="chart"></div>
+  <h2>Why it is better</h2><p class="soft" style="margin-bottom:10px">Risk to critical computers removed by 5 fixes, in the loaded network (a model, not a real test).</p>
+  <div class="box">
+    <div class="row"><span>Severity score only</span><div class="meter"><i id="rCvss" style="background:var(--soft)"></i></div><b id="nCvss"></b></div>
+    <div class="row"><span>FixFirst plan</span><div class="meter"><i id="rOurs" style="background:var(--green)"></i></div><b id="nOurs" style="color:var(--green)"></b></div>
+  </div>
+  <h2>About the project</h2>
+  <div class="two">
+    <div class="box lift"><h3>Built with</h3><ul><li>Python, pandas and scikit-learn</li><li>NetworkX for the attack map</li><li>Streamlit dashboard and FastAPI backend</li><li>Data from NVD, EPSS and CISA KEV</li></ul></div>
+    <div class="box lift"><h3>Limits</h3><ul><li>The demo company is simulated and small</li><li>A modelled route is not proof of an attack</li><li>Admin-rights steps are not yet chained</li><li>Score weights are chosen, not learned</li></ul></div>
+  </div>
+</section>
+
+<section class="page" data-title="Add files">
+  <h1>Upload your network</h1>
+  <p class="soft">Your files are read inside this browser and are not sent anywhere.</p>
+  <label class="drop" id="drop" style="margin-top:16px"><b>Drop your CSV files here</b>, or click to choose<br><span class="soft">One simple file is enough</span><br><input type="file" id="files" accept=".csv" multiple style="margin-top:10px"></label>
+  <p id="msg" role="status" style="font-weight:600;margin-top:10px"></p>
+  <div class="bar"><button class="btn" id="template">Download the sample file</button><button class="btn" id="demo">Load the demo company</button></div>
+  <h2>What goes in the simple file</h2>
+  <div class="table"><table><tr><th>Column</th><th>What to write</th></tr>
+    <tr><td>computer</td><td>A name, for example website</td></tr>
+    <tr><td>importance</td><td>low, medium, high or critical</td></tr>
+    <tr><td>data</td><td>What it stores, for example customer records</td></tr>
+    <tr><td>reached_from</td><td>Who can connect to it. Write INTERNET if it is public. Separate names with ;</td></tr>
+    <tr><td>cve</td><td>The bug's ID from your scan report, for example CVE-2021-44228</td></tr>
+    <tr><td>software</td><td>The software that has the bug</td></tr></table></div>
+  <p class="soft" style="margin-top:8px">One row per bug. The four-file format of the project (assets, edges, findings, cve_intel) also works.</p>
+</section>
+
+<section class="page" data-title="Hacker route">
+  <h1>Hacker route</h1>
+  <p class="soft" style="margin-bottom:14px">You are the security analyst. Red lines are roads a hacker can use to reach critical computers (★). Close them with as few fixes as you can. Click a computer to see its data and fix its bugs.</p>
+  <div class="grid" id="mstats"></div>
+  <div class="meter"><i id="risk"></i></div>
+  <div class="bar" style="margin-bottom:0"><button class="btn" id="byCvss">Fix top 5 by severity score</button><button class="btn hot" id="smart">Fix the most important bug</button><button class="btn" id="mreset">Reset</button></div>
+  <div class="bar"><select id="route" aria-label="Choose a route"></select><button class="btn main" id="play">Show this attack</button></div>
+  <p id="story" role="status" style="font-weight:600;min-height:28px;margin-bottom:8px"></p>
+  <div class="split"><div class="box"><svg id="map" aria-label="Network map"></svg></div><aside id="info"></aside></div>
+  <details style="margin-top:12px"><summary>How to read this graph</summary><ul><li>Each dot is a computer. The white or black dot is the internet, where an attacker starts.</li><li>A line means one computer can connect to another.</li><li>A red dashed line means a bug there could let an attacker move along it.</li><li>Red dots are on a route to critical data. Green dots have all bugs marked fixed.</li></ul></details>
+  <h2>Key computers</h2><div id="keys" class="grid"></div>
+  <h2>Routes, most critical first</h2><div id="routes"></div>
+</section>
+
+<section class="page" data-title="Fix list">
+  <h1>Fix these first</h1>
+  <p class="soft" style="margin-bottom:14px">Open a bug to see how to fix it, step by step. Suggested timing: Critical today, High this week, Medium this month, Low at the next planned update.</p>
+  <div class="grid" id="stats"></div>
+  <div class="bar"><button class="btn main" id="next">Fix the most important bug</button><button class="btn" id="reset">Reset</button><input type="search" id="q" placeholder="Search bug or computer" aria-label="Search"><select id="level" aria-label="Priority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select></div>
+  <div id="effect" role="status"></div>
+  <h2>Best order to close the attack routes</h2><ol id="order" style="margin-bottom:18px"></ol>
+  <h2>All bugs, by priority</h2>
+  <div id="list"></div>
+</section>
+
+<section class="page" data-title="Report">
+  <h1>Your report</h1><p id="summary"></p>
+  <div class="bar"><button class="btn main" id="print">Print or save as PDF</button><button class="btn" id="export">Download as CSV</button></div>
+  <h2>First steps</h2><ol id="steps"></ol>
+  <h2>Sensitive data at risk</h2><div id="atrisk"></div>
+  <h2>All bugs by priority</h2><div class="table"><table><thead><tr><th>Priority</th><th>Bug</th><th>Computer</th><th>How to fix</th></tr></thead><tbody id="all"></tbody></table></div>
+</section>
+
+<section class="page" data-title="Help">
+  <h1>Help</h1>
+  <details open><summary>What is a CVE?</summary><p>The public ID of a known security bug.</p></details>
+  <details><summary>How is priority decided?</summary><p>Each bug gets 0 to 100 from: severity 30%, chance of attack 25%, computer importance 15%, internet exposure 15%, and attack routes 15%. 80 or more is Critical, 65 High, 50 Medium, the rest Low.</p></details>
+  <details><summary>Are the results proof of an attack?</summary><p>No. They are a planning aid. Nothing is scanned or attacked. The demo company is made up; its bug IDs are real.</p></details>
+  <details><summary>Where do the fix instructions come from?</summary><p>They are short general guidance. Always check the software maker's security advisory before changing a real system.</p></details>
+  <details><summary>Does it use the AI model?</summary><p>The demo company uses scores from the project's model. Uploaded files are scored in the browser without it. The <a href="https://vulnprio-dashboard.onrender.com" target="_blank" rel="noopener">full dashboard</a> includes it.</p></details>
+</section>
+</main>
+<footer>FixFirst · B.Tech CSE major project · Defensive use only: nothing is scanned or attacked. A modelled route is a planning aid, not proof of an attack. · <a href="https://github.com/Ahanti05/vulnprio-ai" target="_blank" rel="noopener">Source code</a></footer>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return JSON.parse(localStorage.getItem('vp_'+k))}catch{return null}},set(k,v){try{localStorage.setItem('vp_'+k,JSON.stringify(v))}catch{}}};
+
+/* ---------- facts ---------- */
+const INTEL={"CVE-2014-0160":[7.5,1,1,1.0,1,1,0],"CVE-2016-2183":[7.5,1,1,0.9986,0,1,0],"CVE-2017-0144":[8.8,1,1,0.9994,1,1,0],"CVE-2018-15473":[5.3,1,0,0.9992,0,1,0],"CVE-2019-0708":[9.8,1,1,1.0,1,1,0],"CVE-2019-11510":[10.0,1,1,1.0,1,1,0],"CVE-2020-1472":[5.5,0,1,0.9994,1,1,0],"CVE-2020-1938":[9.8,1,1,0.9994,1,1,0],"CVE-2021-26855":[9.1,1,1,0.9999,1,1,0],"CVE-2021-3156":[7.8,0,1,0.9998,1,1,0],"CVE-2021-34527":[8.8,1,1,0.9996,1,1,0],"CVE-2021-4034":[7.8,0,1,0.9986,1,1,0],"CVE-2021-41773":[9.8,1,1,0.9999,1,1,0],"CVE-2021-42013":[9.8,1,1,0.9998,1,1,0],"CVE-2021-44228":[10.0,1,1,1.0,1,1,0],"CVE-2022-0778":[7.5,1,0,0.9947,0,1,0],"CVE-2022-1292":[7.3,0,1,0.9967,0,1,1],"CVE-2022-21907":[9.8,1,1,0.9983,0,1,0],"CVE-2022-22965":[9.8,1,1,0.9995,1,1,0],"CVE-2022-26134":[9.8,1,1,0.9999,1,1,0],"CVE-2023-21716":[9.8,1,1,0.9971,0,1,0],"CVE-2023-23397":[9.8,1,1,0.999,1,1,0],"CVE-2023-34362":[9.8,1,1,0.9997,1,1,0],"CVE-2023-38545":[9.8,1,1,0.9959,0,1,0],"CVE-2023-44487":[7.5,1,0,1.0,1,1,0],"CVE-2023-4863":[8.8,1,1,0.9998,1,1,1],"CVE-2023-48795":[5.9,1,1,0.9984,0,1,0],"CVE-2024-23897":[9.8,1,1,1.0,1,1,0]};
+const FIX={'2021-41773':'Upgrade Apache to 2.4.51 or later.','2021-42013':'Upgrade Apache to 2.4.51 or later.','2023-44487':'Update the web server and limit HTTP/2 streams.','2021-4034':'Update the polkit package.','2019-11510':'Upgrade Pulse Connect Secure, reset passwords and turn on two-step login.','2016-2183':'Turn off 3DES ciphers in the TLS settings.','2021-26855':'Install the Microsoft Exchange security update and check for signs of earlier break-in.','2023-34362':'Apply the MOVEit patch; block web access until done and check for unknown files.','2021-44228':'Upgrade Log4j to 2.17.1 or later.','2022-22965':'Upgrade Spring Framework to 5.3.18 or 5.2.20 or later.','2023-38545':'Upgrade curl to 8.4.0 or later.','2020-1938':'Upgrade Tomcat and turn off the AJP connector if unused.','2022-0778':'Update OpenSSL.','2022-26134':'Upgrade Confluence to a fixed version; limit access until done.','2024-23897':'Upgrade Jenkins to 2.442 or LTS 2.426.3, or turn off its command line.','2023-48795':'Update OpenSSH to 9.6 or later on both ends.','2022-1292':'Update OpenSSL and stop using the c_rehash script.','2021-3156':'Update sudo to 1.9.5p2 or later.','2018-15473':'Upgrade OpenSSH to 7.8 or later.','2022-21907':'Install the Windows security update.','2014-0160':'Upgrade OpenSSL, then replace certificates, keys and passwords.','2020-1472':'Install the domain controller update and require secure Netlogon connections.','2017-0144':'Install update MS17-010 and turn off SMBv1.','2021-34527':'Update Windows; turn off Print Spooler where not needed.','2023-23397':'Update Outlook and block outgoing port 445.','2023-4863':'Update Chrome and other apps using libwebp.','2023-21716':'Update Microsoft Office and block RTF files from unknown senders.','2019-0708':'Update Windows; turn off Remote Desktop or require sign-in before connecting.'};
+const MORE={'2021-41773':['Make Apache deny access to files outside the web folder (Require all denied).','Run httpd -v and check for 2.4.51 or later, or your vendor patch.'],'2021-42013':['Make Apache deny access to files outside the web folder (Require all denied).','Run httpd -v and check for 2.4.51 or later, or your vendor patch.'],'2023-44487':['Add rate limiting or a protective proxy in front of the server.','Check the web server version against the maker\'s advisory.'],'2021-4034':['Remove the special permission: chmod 0755 /usr/bin/pkexec.','Check that the patched polkit package is installed.'],'2019-11510':['Allow VPN access only from known addresses.','Check the new version and end all old sessions.'],'2016-2183':['Prefer AES ciphers in the TLS settings.','Scan the TLS settings and confirm 3DES is gone.'],'2021-26855':['Block untrusted internet access to Exchange.','Check the Exchange build number and review the logs.'],'2023-34362':['Stop web (HTTP and HTTPS) access to MOVEit.','Check the version and look for unknown files or accounts.'],'2021-44228':['Remove the JndiLookup class from the log4j-core file.','Search every server for log4j-core and check the version.'],'2022-22965':['Limit who can reach the application.','Check the Spring version in the build file.'],'2023-38545':['Do not use curl with a SOCKS5 proxy.','Run curl --version and check the release.'],'2020-1938':['Turn off the AJP connector or allow only trusted servers.','Confirm port 8009 is closed or restricted.'],'2022-0778':['Limit who can send certificates to the service.','Run openssl version and check your vendor advisory.'],'2022-26134':['Remove internet access to Confluence.','Check the version on the admin page.'],'2024-23897':['Turn off the Jenkins command line feature.','Check the version and change any exposed secrets.'],'2023-48795':['Turn off chacha20-poly1305 and the -etm message checks.','Run ssh -V and check your vendor advisory.'],'2022-1292':['Do not run c_rehash on untrusted folders.','Check the OpenSSL package against your vendor advisory.'],'2021-3156':['Limit who can log in to this computer.','Check the sudo package against your vendor advisory.'],'2018-15473':['Allow SSH only from trusted addresses.','Run ssh -V and check your vendor advisory.'],'2022-21907':['Block untrusted access to the web service.','Find the update in Windows Update history.'],'2014-0160':['Turn off the affected service until upgraded.','Check the version and that new certificates are in use.'],'2020-1472':['Watch the domain controller logs for unusual Netlogon events.','Confirm the update and enforcement mode.'],'2017-0144':['Block port 445 between computers that do not need it.','Confirm SMBv1 is off.'],'2021-34527':['Stop the Print Spooler service.','Confirm the Windows update is installed.'],'2023-23397':['Block outgoing port 445 at the firewall.','Check the Office version and update history.'],'2023-4863':['Avoid untrusted websites until updated.','Check the Chrome version on the About page.'],'2023-21716':['Open untrusted files only in Protected View.','Check the Office version and update history.'],'2019-0708':['Block port 3389 from untrusted networks.','Confirm the Windows update is installed.']};
+const fixSteps=(b)=>{const m=MORE[b.cve.replace('CVE-','')]||['Allow only the people and computers that need this service.','Scan the computer again and confirm the bug is gone.'];
+  return[['Prepare',`Back up ${b.host} and choose a time when a restart is acceptable.`],['Fix',howFix(b.cve)],['If you cannot fix today',m[0]],['Check it worked',m[1]],['Record it','Press "Mark as fixed" here, and scan again later to confirm.']]};
+const stepsHTML=b=>'<ol>'+fixSteps(b).map(([t,x])=>`<li><b>${t}:</b> ${esc(x)}</li>`).join('')+'</ol>';
+const WHEN={Critical:'Fix today',High:'Fix this week',Medium:'Fix this month',Low:'Fix at the next planned update'};
+const howFix=cve=>FIX[cve.replace('CVE-','')]||"Install the software maker's latest security update. Limit who can reach it until then.";
+
+/* ---------- demo company (scores from the project's engine) ---------- */
+const DEMO=(()=>{
+const hosts=`web-01|high|internet|Company website|Public pages and visitor requests|Medium
+vpn-01|high|internet|Staff remote access|Staff login sessions|High
+mail-01|high|internet|Mail server|Company email and attachments|High
+mft-01|medium|internet|Partner file transfer|Files exchanged with partners|High
+app-01|high|internal|Customer portal|Customer portal sessions|High
+app-02|medium|internal|Reporting service|Business reports|Medium
+wiki-01|medium|internal|Internal wiki|Internal notes and guides|Medium
+jenkins-01|high|internal|Build server|Source code and deployment keys|High
+db-01|critical|internal|Customer database|Customer personal records|High
+hr-db|critical|internal|HR database|Employee and payroll data|High
+backup-01|critical|isolated|Backup server|Copies of company data|High
+dc-01|critical|internal|Domain controller|All user accounts and passwords|High
+file-01|medium|internal|File server|Shared company files|Medium
+print-01|low|internal|Print server|Documents waiting to print|Low
+ws-01|medium|internal|Finance laptop|Finance documents and email|Medium
+ws-02|low|internal|Sales laptop|Sales documents and email|Medium
+ws-03|medium|internal|HR laptop|HR documents and email|Medium
+admin-ws|high|internal|IT admin computer|Administrator access to servers|High
+dev-ws|medium|internal|Developer laptop|Source code|Medium`.split('\n').map(l=>{const[id,importance,exposure,role,data,sens]=l.split('|');return{id,importance,exposure,role,data,sens,jewel:importance==='critical'}});
+const edges='INTERNET>web-01 INTERNET>vpn-01 INTERNET>mail-01 INTERNET>mft-01 web-01>app-01 web-01>app-02 vpn-01>ws-01 vpn-01>ws-02 vpn-01>wiki-01 vpn-01>jenkins-01 mail-01>ws-01 mail-01>ws-02 mail-01>ws-03 mft-01>file-01 app-01>db-01 app-02>db-01 jenkins-01>app-01 jenkins-01>app-02 wiki-01>jenkins-01 ws-01>file-01 ws-02>file-01 ws-03>file-01 ws-03>hr-db ws-01>print-01 ws-02>print-01 ws-03>print-01 ws-01>dc-01 ws-02>dc-01 ws-03>dc-01 ws-01>admin-ws file-01>dc-01 print-01>dc-01 admin-ws>dc-01 admin-ws>backup-01 admin-ws>db-01 dc-01>hr-db dc-01>file-01 dev-ws>jenkins-01 dev-ws>app-01'.split(' ').map(e=>e.split('>'));
+const bugs=`F007|mail-01|2021-26855|Microsoft Exchange|88.6|1
+F005|vpn-01|2019-11510|Pulse Connect Secure|86.3|1
+F030|admin-ws|2019-0708|Remote Desktop|84.6|1
+F020|hr-db|2022-21907|Windows HTTP.sys|83.2|1
+F026|ws-01|2023-23397|Microsoft Outlook|80.9|1
+F001|web-01|2021-41773|Apache httpd|80.6|1
+F002|web-01|2021-42013|Apache httpd|80.6|1
+F021|backup-01|2014-0160|OpenSSL (Heartbleed)|77|1
+F008|mft-01|2023-34362|MOVEit Transfer|76.9|1
+F009|app-01|2021-44228|Apache Log4j|75.2|1
+F029|ws-03|2023-21716|Microsoft Word|74.9|1
+F010|app-01|2022-22965|Spring Framework|74.6|1
+F015|jenkins-01|2024-23897|Jenkins|74.6|1
+F004|web-01|2021-4034|polkit|74.6|0
+F003|web-01|2023-44487|HTTP/2|73.8|0
+F018|db-01|2021-3156|sudo|72.4|0
+F011|app-01|2023-38545|curl|71.4|1
+F012|app-02|2020-1938|Apache Tomcat|70.9|1
+F014|wiki-01|2022-26134|Confluence|70.9|1
+F006|vpn-01|2016-2183|TLS 3DES|70.1|1
+F024|file-01|2017-0144|SMBv1 (EternalBlue)|67.9|1
+F031|dev-ws|2023-38545|curl|67.7|1
+F027|ws-02|2023-23397|Microsoft Outlook|67.2|1
+F022|backup-01|2022-1292|OpenSSL|66.5|0
+F017|db-01|2022-1292|OpenSSL|66|0
+F023|dc-01|2020-1472|Netlogon (Zerologon)|65.5|0
+F025|print-01|2021-34527|Print Spooler|64.1|1
+F028|ws-02|2023-4863|Chrome libwebp|64.1|1
+F019|db-01|2018-15473|OpenSSH|61.4|0
+F013|app-02|2022-0778|OpenSSL|57.2|0
+F016|jenkins-01|2023-48795|OpenSSH (Terrapin)|57.1|1`.split('\n').map(l=>{const[id,host,c,soft,score,step]=l.split('|'),cve='CVE-'+c;return{id,host,cve,soft,score:+score,step:+step,p:.95,cvss:(INTEL[cve]||[])[0],kev:(INTEL[cve]||[])[4],ui:(INTEL[cve]||[])[6]}});
+return{name:'Demo company',hosts,edges,bugs}})();
+
+/* ---------- engine ---------- */
+let data=DEMO,fixed=new Set();
+const H=id=>data.hosts.find(h=>h.id===id);
+const level=s=>s>=80?'Critical':s>=65?'High':s>=50?'Medium':'Low';
+function analyse(fix){
+  const p={};data.bugs.forEach(b=>{if(b.step&&!fix.has(b.id))p[b.host]=Math.max(p[b.host]||0,Math.min(.95,Math.max(.05,b.p)))});
+  const out={};data.edges.forEach(([u,v])=>{if(p[v])(out[u]=out[u]||[]).push(v)});
+  const jewel=new Set(data.hosts.filter(h=>h.jewel).map(h=>h.id)),paths=[],best={};let visits=0;
+  (function walk(n,path,pr){
+    if(++visits>200000)return;
+    if(jewel.has(n)){paths.push({path,pr});best[n]=Math.max(best[n]||0,pr)}
+    if(path.length>8)return;
+    (out[n]||[]).forEach(v=>{if(!path.includes(v))walk(v,[...path,v],pr*p[v])});
+  })('INTERNET',['INTERNET'],1);
+  paths.sort((a,b)=>b.pr-a.pr||a.path.length-b.path.length);
+  return{paths,best,risk:Object.values(best).reduce((a,b)=>a+b,0)};
+}
+function bestFix(fix){
+  const now=analyse(fix);let pick=null,top=-Infinity;
+  data.bugs.forEach(b=>{if(fix.has(b.id))return;const n=now.risk?analyse(new Set([...fix,b.id])):now;
+    const g=(now.risk-n.risk)*1e6+(now.paths.length-n.paths.length)*1e3+b.score;if(g>top){top=g;pick=b}});
+  return pick;
+}
+const stepBug=n=>data.bugs.filter(b=>b.host===n&&b.step&&!fixed.has(b.id)).sort((a,b)=>b.score-a.score)[0];
+function howStep(i,n){
+  const b=stepBug(n);if(!b)return'';
+  if(b.ui)return['Tricks a user',`A user on ${n} opens a harmful page or file, which uses the ${b.soft} bug.`,'T1203'];
+  return i===1?['Breaks in from the internet',`Uses the ${b.soft} bug on ${n}, which is open to the public.`,'T1190']:['Moves to the next computer',`Uses the ${b.soft} bug on ${n} from the computer already taken over.`,'T1210'];
+}
+const routeLevel=r=>{const t=H(r.path.at(-1));return t.sens==='High'&&r.pr>=.5?'Critical':t.sens==='High'||r.pr>=.5?'High':'Medium'};
+
+/* ---------- map ---------- */
+const NS='http://www.w3.org/2000/svg';
+function el(t,a,parent){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);parent.appendChild(e);return e}
+let pos={};
+function draw(a){
+  const depth={INTERNET:0},queue=['INTERNET'];
+  while(queue.length){const u=queue.shift();data.edges.forEach(([x,y])=>{if(x===u&&depth[y]===undefined){depth[y]=depth[u]+1;queue.push(y)}})}
+  const last=Math.max(...Object.values(depth))+1,cols=[];['INTERNET',...data.hosts.map(h=>h.id)].forEach(n=>{const d=depth[n]??last;(cols[d]=cols[d]||[]).push(n)});
+  const used=cols.filter(Boolean),h=Math.max(300,Math.max(...used.map(c=>c.length))*62);pos={};
+  used.forEach((c,i)=>c.forEach((n,j)=>pos[n]=[70+i*(860/Math.max(1,used.length-1)),(j+.5)*h/c.length]));
+  const svg=$('#map'),hot=new Set();a.paths.forEach(r=>r.path.slice(1).forEach((v,i)=>hot.add(r.path[i]+'>'+v)));
+  svg.innerHTML='';svg.setAttribute('viewBox',`0 0 1000 ${h+20}`);
+  data.edges.forEach(([u,v])=>{const[x,y]=pos[u],[c,d]=pos[v],m=(x+c)/2;el('path',{class:'edge'+(hot.has(u+'>'+v)?' hot':''),d:`M${x} ${y}C${m} ${y},${m} ${d},${c} ${d}`},svg)});
+  for(const[n,[x,y]]of Object.entries(pos)){
+    const g=el('g',{class:'node',tabindex:0,role:'button','aria-label':n},svg),mine=data.bugs.filter(b=>b.host===n),c=el('circle',{cx:x,cy:y,r:n==='INTERNET'?17:12},g);
+    c.style.fill=n==='INTERNET'?'var(--ink)':a.paths.some(r=>r.path.includes(n))?'var(--red)':mine.length&&mine.every(b=>fixed.has(b.id))?'var(--green)':'var(--blue)';
+    el('text',{x,y:y+28},g).textContent=n+(H(n)?.jewel?' ★':'');
+    g.onclick=()=>showInfo(n);g.onkeydown=e=>{if(e.key==='Enter')showInfo(n)};
+  }
+}
+function showInfo(n){
+  const h=H(n),list=data.bugs.filter(b=>b.host===n).sort((a,b)=>b.score-a.score);
+  const todo=list.filter(b=>!fixed.has(b.id)).length;
+  $('#info').innerHTML=`<div class="box" style="margin-top:12px"><h3>${esc(n)}${h?' · '+esc(h.role):''}</h3>`+(h?`<p><b>Data here:</b> ${esc(h.data)} <span class="tag ${h.sens==='High'?'Critical':h.sens==='Medium'?'High':'Low'}">${h.sens} sensitivity</span></p>`+(list.length?'<ul>'+list.map(b=>`<li><span class="tag ${level(b.score)}">${level(b.score)}</span> ${esc(b.soft)}: ${esc(howFix(b.cve))}${fixed.has(b.id)?' (marked fixed)':''}</li>`).join('')+'</ul>':'<p>No known bugs.</p>'):'<p>This is where the attacker starts.</p>')+(todo?`<button class="btn main" style="margin-top:12px" data-host="${esc(n)}">Fix all ${todo} bug(s) on this computer</button>`:'')+'</div>';
+}
+let timer;
+function stopPlay(){clearInterval(timer);$$('.walker').forEach(e=>e.remove())}
+function play(){
+  stopPlay();const r=analyse(fixed).paths[+$('#route').value||0];if(!r){$('#story').textContent='No route is left for an attacker.';return}
+  const dot=el('circle',{class:'walker',r:8},$('#map'));dot.style.fill='var(--amber)';let i=0;
+  const tick=()=>{const n=r.path[i],[x,y]=pos[n];dot.style.transform=`translate(${x}px,${y}px)`;
+    let t=i?howStep(i,n)[1]:'The attacker starts on the internet.';
+    if(i===r.path.length-1)t+=` Data that could be taken or damaged: ${H(n).data}.`;
+    $('#story').textContent=`Step ${i+1} of ${r.path.length}: ${t}`;if(++i>=r.path.length)clearInterval(timer)};
+  tick();timer=setInterval(tick,2200);
+}
+
+/* ---------- pages ---------- */
+function render(note){
+  stopPlay();const a=analyse(fixed),start=analyse(new Set()),pct=start.risk?Math.round(a.risk/start.risk*100):0;
+  const open=data.bugs.filter(b=>!fixed.has(b.id)),urgent=open.filter(b=>b.score>=80).length;
+  const stats=[['Risk left',pct+'%'],['Attack routes',a.paths.length],['Critical computers reachable',Object.keys(a.best).length],['Urgent bugs open',urgent]].map(([k,v])=>`<div class="box stat">${k}<b>${v}</b></div>`).join('');
+  $('#stats').innerHTML=stats;$('#mstats').innerHTML=stats;$('#risk').style.width=pct+'%';score(start);celebrate(start.risk&&!pct);$('#overview').innerHTML=`<p class="soft">${esc(data.name)}: ${data.hosts.length} computers, ${data.bugs.length} bugs.</p><div class="grid">${stats}</div>`;
+  draw(a);$('#info').innerHTML='';$('#story').textContent=a.paths.length?'Choose a route and press Show this attack.':'No route reaches a critical computer.';
+  $('#route').innerHTML=a.paths.slice(0,10).map((r,i)=>`<option value="${i}">${i+1}. To ${esc(r.path.at(-1))}</option>`).join('')||'<option>No routes</option>';
+  $('#routes').innerHTML=a.paths.slice(0,8).map((r,i)=>{const t=H(r.path.at(-1)),l=routeLevel(r);return`<details ${i?'':'open'}><summary><span class="tag ${l}">${l}</span> ${r.path.map(esc).join(' → ')}</summary>
+    <ol>${r.path.slice(1).map((n,j)=>{const s=howStep(j+1,n);return`<li><b>${s[0]}.</b> ${esc(s[1])} <span class="soft">(${s[2]})</span><br>Stop it: ${esc(howFix(stepBug(n).cve))}</li>`}).join('')}</ol>
+    <p><b>What is at stake:</b> ${esc(t.data)} (${t.sens.toLowerCase()} sensitivity). An attacker who gets here could read, copy, change or lock it.</p><p class="soft">Likelihood score ${Math.round(r.pr*100)}%</p></details>`}).join('')||'<div class="box">No route reaches a critical computer.</div>';
+  $('#effect').innerHTML=(note?`<div class="box effect">${note}</div>`:'')+(start.risk&&!pct?'<div class="box effect"><b>All attack routes are closed.</b> Keep fixing the remaining bugs by priority.</div>':'');
+  const todo=[],tmp=new Set(fixed);for(let i=0;i<5;i++){if(!analyse(tmp).risk)break;const c=bestFix(tmp),x=analyse(tmp),y=analyse(new Set([...tmp,c.id]));tmp.add(c.id);todo.push(`<li><b>${esc(c.soft)} on ${esc(c.host)}</b>: ${esc(howFix(c.cve))} <span class="soft">Routes ${x.paths.length} → ${y.paths.length}, risk ${Math.round(x.risk/start.risk*100)}% → ${Math.round(y.risk/start.risk*100)}%.</span></li>`)}
+  $('#order').innerHTML=todo.join('')||'<li>No attack route is open.</li>';
+  const n={Critical:0,High:0,Medium:0,Low:0};open.forEach(b=>n[level(b.score)]++);
+  $('#chart').innerHTML=Object.entries(n).map(([k,v])=>`<div class="barrow ${k}"><span>${k}</span><div><i style="width:${open.length?v/open.length*100:0}%"></i></div><b>${v}</b></div>`).join('');
+  const count={};a.paths.forEach(r=>r.path.slice(1,-1).forEach(x=>count[x]=(count[x]||0)+1));
+  $('#keys').innerHTML=Object.entries(count).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([h,c])=>`<div class="box"><h3>${esc(h)}</h3><p class="soft">On ${c} of ${a.paths.length} routes. Fixing it closes those routes at this point.</p></div>`).join('')||'<p>No computer sits in the middle of a route.</p>';
+  if(a.paths[0])showInfo(a.paths[0].path.at(-1));
+  list();report();
+}
+function list(){
+  const q=$('#q').value.toLowerCase(),lv=$('#level').value,onRoute=new Set(analyse(fixed).paths.flatMap(r=>r.path));
+  $('#list').innerHTML=data.bugs.filter(b=>(b.soft+b.host+b.cve).toLowerCase().includes(q)&&(!lv||level(b.score)===lv)).map(b=>{const h=H(b.host),l=level(b.score),done=fixed.has(b.id);
+    return`<details class="item ${done?'done':''}"><summary><span class="tag ${l}">${l}</span> ${esc(b.soft)} on ${esc(b.host)} <span class="soft">· ${b.score.toFixed(1)}</span></summary>
+    <p><span class="tag ${l}">${WHEN[l]}</span></p><p><b>How to fix it</b></p>${stepsHTML(b)}<p><b>Why this priority:</b> ${b.kev?'attackers already use this bug; ':''}${h.exposure==='internet'?'the computer is public; ':''}importance ${esc(h.importance)}${onRoute.has(b.host)&&b.step?'; on an attack route':''}.</p>
+    <p><b>Data here:</b> ${esc(h.data)}</p><p class="soft">${esc(b.cve)} · severity ${b.cvss??'unknown'} of 10</p>
+    <div class="bar" style="margin-bottom:0"><button class="btn" data-id="${esc(b.id)}">${done?'Undo':'Mark as fixed and see the effect'}</button></div></details>`}).join('')||'<p>No bugs match.</p>';
+}
+function plan(){const done=new Set(),out=[],n=analyse(done).risk;for(let i=0;i<5;i++){const b=bestFix(done);if(!b)break;done.add(b.id);const r=analyse(done).risk;out.push({b,removed:n?Math.round((1-r/n)*100):0})}return out}
+function report(){
+  const a=analyse(new Set()),p=plan(),sorted=[...data.bugs].sort((x,y)=>y.score-x.score);
+  $('#summary').textContent=`${data.name}: ${data.hosts.length} computers, ${data.bugs.length} bugs, ${a.paths.length} attack route(s), ${sorted.filter(b=>b.score>=80).length} critical bug(s).`;
+  $('#steps').innerHTML=p.map(({b,removed})=>`<li><b>${esc(b.soft)} on ${esc(b.host)}</b> (${level(b.score)}: ${WHEN[level(b.score)].toLowerCase()}).${stepsHTML(b)}${a.risk?` <span class="soft">Route risk removed so far: ${removed}%.</span>`:''}</li>`).join('');
+  const t=Object.keys(a.best);
+  $('#atrisk').innerHTML=t.length?'<ul>'+t.map(n=>`<li><b>${esc(n)}</b>: ${esc(H(n).data)} (${H(n).sens.toLowerCase()} sensitivity)</li>`).join('')+'</ul>':'<p>No critical computer is reachable in this model.</p>';
+  $('#all').innerHTML=sorted.map(b=>`<tr><td><span class="tag ${level(b.score)}">${level(b.score)}</span></td><td>${esc(b.soft)}<br><span class="soft">${esc(b.cve)}</span></td><td>${esc(b.host)}</td><td>${esc(howFix(b.cve))}</td></tr>`).join('');
+}
+
+/* ---------- effects ---------- */
+let won=false,toastTimer;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3800)}
+function celebrate(safe){
+  if(safe&&!won){toast(`Hacker stopped with ${fixed.size} fix${fixed.size>1?'es':''}! All modelled routes are closed.`);}
+  won=!!safe;
+}
+const byCvss=()=>new Set([...data.bugs].sort((a,b)=>(b.cvss??0)-(a.cvss??0)||a.id.localeCompare(b.id,undefined,{numeric:true})).slice(0,5).map(b=>b.id));
+function score(start){
+  const cut=set=>start.risk?Math.round((1-analyse(set).risk/start.risk)*100):0,ours=new Set();
+  for(let i=0;i<5;i++){const b=bestFix(ours);if(b)ours.add(b.id)}
+  [['Cvss',cut(byCvss())],['Ours',cut(ours)]].forEach(([k,v])=>{$('#r'+k).style.width=v+'%';$('#n'+k).textContent=v+'%'});
+}
+function hero(svg){
+  const P=[[40,130,'INTERNET','var(--ink)'],[150,60,'mail server','var(--blue)'],[260,180,'HR laptop','var(--blue)'],[370,100,'HR database ★','var(--red)']];
+  P.slice(1).forEach(([x,y],i)=>el('path',{class:'edge hot',d:`M${P[i][0]} ${P[i][1]}L${x} ${y}`},svg));
+  P.forEach(([x,y,t,c])=>{el('circle',{cx:x,cy:y,r:13},svg).style.fill=c;el('text',{x,y:y+32},svg).textContent=t});
+  if(!calm)el('animateMotion',{dur:'2.8s',repeatCount:'indefinite',path:'M40 130L150 60L260 180L370 100'},el('circle',{r:7,fill:'#FBBF24'},svg));
+}
+$$('.heroSvg').forEach(hero);
+const HOW=[['Collect','Gather the facts','Facts about each bug come from three free public lists. NVD says how serious it is, EPSS how likely an attack is soon, and CISA KEV lists bugs hackers already use.','The mail server bug scores 9.1 out of 10, and hackers already use it.'],
+['Predict','Guess what hackers will pick','A model learned from past bugs which ones got attacked. It reads the description of a bug and estimates the chance.','It gives each bug a chance of being attacked.'],
+['Map','Draw the roads','We list which computers can talk to each other, then trace every road from the internet to the important ones.','Internet → mail server → HR laptop → HR database.'],
+['Score','Give each bug a mark','Each bug gets 0 to 100: how serious it is, whether it is used, how important the computer is, whether it is public, and whether it sits on a road to data.','The mail server bug gets 88.6, the highest in the demo.'],
+['Plan','Fix in the best order','Each fix is tried on the map to see how much risk disappears. The fix that removes the most goes first.','Fixing the mail server bug alone removes 51.3% of the risk.']];
+function showStep(i){$$('.step').forEach((b,j)=>{b.classList.toggle('on',i===j);b.setAttribute('aria-pressed',i===j)});const[,title,text,eg]=HOW[i];
+  $('#stepText').innerHTML=`<h3>${title}</h3><p>${text}</p><p class="eg"><b>Example:</b> ${eg}</p><button class="btn" data-step="${(i+1)%5}">${i<4?'Next step':'Start again'}</button>`}
+HOW.forEach(([t],i)=>{const b=document.createElement('button');b.className='box lift step';b.innerHTML=`<em>0${i+1}</em>${t}`;b.onclick=()=>showStep(i);$('#how').appendChild(b)});
+$('#stepText').onclick=e=>{const i=e.target.dataset.step;if(i!==undefined)showStep(+i)};
+showStep(0);
+$('#smart').onclick=()=>{if(!analyse(fixed).risk)return toast('No route is open. Press Reset to play again.');apply(bestFix(fixed).id)};
+$('#byCvss').onclick=()=>{fixed=byCvss();const s=analyse(new Set()).risk,left=s?Math.round(analyse(fixed).risk/s*100):0;render();toast(`The usual way: 5 fixes, ${left}% of the risk is still there.`)};
+$('#mreset').onclick=()=>{fixed=new Set();render();toast('Network reset')};
+$('#info').onclick=e=>{const n=e.target.dataset.host;if(!n)return;const before=analyse(fixed).paths.length;data.bugs.forEach(b=>{if(b.host===n)fixed.add(b.id)});render();showInfo(n);if(!won)toast(`Fixed the bugs on ${n}. Routes ${before} → ${analyse(fixed).paths.length}.`)};
+$('#showpass').onchange=e=>$('#pass').type=e.target.checked?'text':'password';
+
+/* ---------- uploads ---------- */
+function parseCSV(text){
+  const out=[];let row=[],v='',q=false;text=text.replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(v);v=''}
+    else if(c==='\n'){row.push(v);out.push(row);row=[];v=''}else if(c!=='\r')v+=c}
+  if(v||row.length){row.push(v);out.push(row)}
+  const head=(out.shift()||[]).map(h=>h.trim().toLowerCase());
+  return out.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||'').trim()])));
+}
+const yes=s=>['true','1','yes','y'].includes(String(s).toLowerCase());
+const sensOf=(text,imp)=>/customer|payroll|employee|password|account|payment|card|medical|health|student|personal|backup|secret|key/i.test(text)?'High':imp==='critical'?'High':imp==='low'?'Low':'Medium';
+const IMP={low:.25,medium:.5,high:.75,critical:1},EXP={internet:1,internal:.6,isolated:.3};
+let pending={};
+function kind(r){const c=r[0]||{};return'computer'in c&&'cve'in c?'simple':'source'in c&&'target'in c?'edges':'finding_id'in c?'findings':'criticality'in c&&'asset_id'in c?'assets':'cve_id'in c&&'cvss_score'in c?'intel':null}
+function fact(cve,extra){
+  const e=extra.get(cve);
+  if(e){const v=(e.attack_vector||'NETWORK').toUpperCase(),imp=[e.conf_impact,e.integ_impact].filter(Boolean).map(s=>s.toUpperCase()),cv=parseFloat(e.cvss_score),pc=parseFloat(e.epss_percentile);
+    return[isNaN(cv)?null:cv,['NETWORK','ADJACENT_NETWORK','ADJACENT'].includes(v)?1:0,!imp.length||imp.includes('HIGH')?1:0,isNaN(pc)?.3:pc,yes(e.in_kev)?1:0,1,(e.user_interaction||'').toUpperCase()==='REQUIRED'?1:0]}
+  return INTEL[cve]||null;
+}
+function ingest(docs){
+  const unknown=[];
+  for(const d of docs){const r=parseCSV(d.text),k=kind(r);if(k==='simple')pending={simple:r};else if(k){delete pending.simple;pending[k]=r}else unknown.push(d.name)}
+  let hosts=new Map(),edges=[],rows=[];
+  const bad=unknown.length?` Not recognised: ${unknown.join(', ')}.`:'';
+  if(pending.simple){
+    for(const r of pending.simple){const id=r.computer;if(!id||id==='INTERNET')continue;
+      const imp=IMP[(r.importance||'').toLowerCase()]?r.importance.toLowerCase():'medium';
+      if(!hosts.has(id))hosts.set(id,{id,importance:imp,role:r.data||'Computer',data:r.data||'Not stated',from:new Set()});
+      (r.reached_from||'').split(';').map(s=>s.trim()).filter(Boolean).forEach(s=>hosts.get(id).from.add(s.toUpperCase()==='INTERNET'?'INTERNET':s));
+      if(r.cve)rows.push([id,r.cve.toUpperCase(),r.software||r.cve])}
+    hosts.forEach(h=>{h.from.forEach(s=>edges.push([s,h.id]));h.exposure=h.from.has('INTERNET')?'internet':h.from.size?'internal':'isolated';h.jewel=h.importance==='critical'});
+  }else if(pending.assets&&pending.edges&&pending.findings){
+    for(const a of pending.assets){const imp=IMP[a.criticality?.toLowerCase()]?a.criticality.toLowerCase():'medium';
+      hosts.set(a.asset_id,{id:a.asset_id,importance:imp,exposure:EXP[a.exposure?.toLowerCase()]?a.exposure.toLowerCase():'internal',role:a.role||'Computer',data:a.description||a.role||'Not stated',jewel:a.crown_jewel!==undefined?yes(a.crown_jewel):imp==='critical'})}
+    edges=pending.edges.map(e=>[e.source,e.target]);
+    rows=pending.findings.map(f=>[f.asset_id,(f.cve_id||'').toUpperCase(),f.component||f.cve_id]);
+  }else{
+    const need=['assets','edges','findings'].filter(k=>!pending[k]);
+    return{ok:false,msg:(need.length<3?'Also add: '+need.map(k=>k+'.csv').join(', ')+'.':'No usable file found. Download the sample file to see the format.')+bad}
+  }
+  edges=edges.filter(([u,v])=>(u==='INTERNET'||hosts.has(u))&&hosts.has(v));
+  const extra=new Map((pending.intel||[]).map(r=>[r.cve_id.toUpperCase(),r])),seen=new Set(),bugs=[];let missing=0;
+  rows.forEach(([host,cve,soft])=>{const key=host+'|'+cve;if(!hosts.has(host)||!/^CVE-\d{4}-\d{4,}$/.test(cve)||seen.has(key))return;seen.add(key);
+    let f=fact(cve,extra);if(!f){missing++;f=[null,1,1,.3,0,1,0]}
+    bugs.push({id:'U'+bugs.length,host,cve,soft,cvss:f[0],step:f[1]&&f[2],p:f[4]?1:f[3],kev:f[4],ui:f[6]})});
+  if(!bugs.length)return{ok:false,msg:'No valid bugs found. Each bug needs a computer name and an ID like CVE-2021-44228.'+bad};
+  const list=[...hosts.values()];list.forEach(h=>h.sens=sensOf(h.data+' '+h.role,h.importance));
+  fixed=new Set();data={name:'Your network',hosts:list,edges,bugs};
+  const paths=analyse(fixed).paths;
+  bugs.forEach(b=>{const h=H(b.host),share=paths.length?paths.filter(r=>r.path.includes(b.host)).length/paths.length:0;
+    b.score=Math.round(1000*(.3*(b.cvss??5)/10+.25*b.p+.15*IMP[h.importance]+.15*EXP[h.exposure]+.15*share*(b.step?1:.5)))/10});
+  bugs.sort((a,b)=>b.score-a.score);render();
+  return{ok:true,msg:(missing?`${missing} bug(s) have no stored facts, so average values were assumed. Add cve_intel.csv for accuracy.`:'')+bad}
+}
+async function read(fileList){
+  const r=ingest(await Promise.all([...fileList].map(async f=>({name:f.name,text:await f.text()}))));
+  $('#msg').textContent=r.msg;$('#files').value='';if(r.ok){go(2);if(r.msg)$('#story').textContent=r.msg}
+}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const SAMPLE=`computer,importance,data,reached_from,cve,software
+website,high,Public web pages,INTERNET,CVE-2021-41773,Apache web server
+laptop,medium,Office documents,website,CVE-2023-23397,Microsoft Outlook
+database,critical,Customer records,laptop,CVE-2022-21907,Windows HTTP
+test-pc,low,Test data,,CVE-2021-44228,Log4j
+`;
+
+/* ---------- sign in, theme, navigation ---------- */
+async function hash(text){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function enter(name){$('#login').hidden=true;$('#app').hidden=false;$('#who').textContent=name;store.set('session',name);go(0)}
+async function auth(create){
+  const u=$('#user').value.trim(),p=$('#pass').value,users=store.get('users')||{},say=t=>$('#loginMsg').textContent=t;
+  if(!u||p.length<6)return say('Enter a username and a password of 6 or more characters.');
+  if(create){if(Object.hasOwn(users,u))return say('That username is taken.');const salt=crypto.randomUUID();users[u]={salt,hash:await hash(salt+p)};store.set('users',users)}
+  else if(!Object.hasOwn(users,u)||users[u].hash!==await hash(users[u].salt+p))return say('Wrong username or password. New here? Press Create account.');
+  $('#pass').value='';say('');enter(u);
+}
+$('#form').onsubmit=e=>{e.preventDefault();auth(false)};
+$('#signup').onclick=()=>auth(true);
+$('#guest').onclick=()=>enter('Guest');
+$('#logout').onclick=()=>{store.set('session',null);stopPlay();data=DEMO;fixed=new Set();pending={};$('#msg').textContent='';render();$('#app').hidden=true;$('#login').hidden=false};
+function theme(t){document.documentElement.dataset.theme=t;store.set('theme',t);$$('[data-theme-toggle]').forEach(b=>b.textContent=t==='dark'?'Light mode':'Dark mode')}
+$$('[data-theme-toggle]').forEach(b=>b.onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+function go(i){$$('.page').forEach((p,j)=>p.classList.toggle('on',i===j));$$('.nav').forEach((b,j)=>b.classList.toggle('on',i===j));scrollTo(0,0)}
+$$('.page').forEach((p,i)=>{const b=document.createElement('button');b.className='nav';b.innerHTML=(i<5?`<span>${i+1}</span>`:'')+p.dataset.title;b.onclick=()=>go(i);$('#nav').appendChild(b)});
+$$('.page').slice(0,5).forEach((p,i,all)=>{const d=document.createElement('div');d.className='pager';
+  d.innerHTML=(i?`<button class="btn" data-go="${i-1}">Back: ${all[i-1].dataset.title}</button>`:'<span></span>')+(i<4?`<button class="btn main" data-go="${i+1}">Next: ${all[i+1].dataset.title}</button>`:'<button class="btn main" data-go="0">Back to Start</button>');p.appendChild(d)});
+$('#find').oninput=e=>{$('#q').value=e.target.value;list();go(3)};
+$$('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+$('#files').onchange=e=>read(e.target.files);
+const drop=$('#drop');
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');read(e.dataTransfer.files)};
+$('#template').onclick=()=>download('network.csv',SAMPLE);
+$('#demo').onclick=()=>{data=DEMO;fixed=new Set();pending={};$('#msg').textContent='';render();go(2)};
+$('#play').onclick=play;$('#route').onchange=stopPlay;
+$('#q').oninput=$('#level').onchange=list;
+function apply(id){
+  const b=data.bugs.find(x=>x.id===id),before=analyse(fixed),undo=fixed.has(id);undo?fixed.delete(id):fixed.add(id);
+  const after=analyse(fixed),base=analyse(new Set()).risk,pc=r=>base?Math.round(r/base*100):0,ends=a=>new Set(a.paths.map(r=>r.path.at(-1))),closed=[...ends(before)].filter(t=>!ends(after).has(t));
+  render(`<b>${undo?'Undone':'Marked fixed'}: ${esc(b.soft)} on ${esc(b.host)}</b><br>Routes: ${before.paths.length} → ${after.paths.length}. Risk left: ${pc(before.risk)}% → ${pc(after.risk)}%.${closed.length?' No longer reachable: '+closed.map(esc).join(', ')+'.':!undo&&before.risk===after.risk?' Routes are unchanged, because another bug or route is still open.':''}`);
+}
+$('#list').onclick=e=>{const id=e.target.dataset.id;if(id)apply(id)};
+$('#next').onclick=()=>{const b=bestFix(fixed);if(b)apply(b.id)};
+$('#reset').onclick=()=>{fixed=new Set();render()};
+$('#print').onclick=()=>print();
+$('#export').onclick=()=>{const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+  download('report.csv',[['priority','score','computer','software','cve','how_to_fix'],...[...data.bugs].sort((a,b)=>b.score-a.score).map(b=>[level(b.score),b.score,b.host,b.soft,b.cve,howFix(b.cve)])].map(r=>r.map(q).join(',')).join('\n'))};
+
+theme(store.get('theme')||'dark');
+render();
+if(store.get('session'))enter(store.get('session'));
+</script>
+</body>
+</html>
