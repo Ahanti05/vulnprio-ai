@@ -129,6 +129,18 @@ footer{border-top:1px solid var(--line);padding:24px 20px;color:var(--soft);font
 .shine{background:none;color:var(--red);animation:none}
 .step em,.flow i{color:inherit}
 #risk{background:var(--red)}
+/* full width */
+body{font-size:clamp(16px,.9vw,19px)}
+#app{min-height:100vh;display:flex;flex-direction:column}
+main{width:100%;max-width:none;flex:1;padding:36px clamp(16px,4vw,80px) 60px}
+.page>p{max-width:95ch}
+.hero .heroSvg,.auth .heroSvg{max-height:min(46vh,480px)}
+.hero{gap:clamp(24px,4vw,80px)}
+#map{max-height:80vh}
+.split{grid-template-columns:minmax(0,1fr) clamp(300px,24vw,440px)}
+#login{padding:24px clamp(16px,4vw,80px)}
+.auth{width:100%;grid-template-columns:1.25fr .75fr;gap:clamp(30px,6vw,120px)}
+#login .auth form.box{width:min(520px,100%);justify-self:center;padding:36px}
 </style>
 </head>
 <body>
