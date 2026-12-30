@@ -18,6 +18,11 @@ B.Tech CSE final-year major project · PVPIT Budhgaon, Sangli · DBATU · 2026�
 
 ---
 
+## 🌐 Project website
+**FixFirst** is the web version of VulnPrio AI: **https://ahanti05.github.io/vulnprio-ai/**
+
+Upload a network file or use the demo, see the attack route, get fix steps in priority order and download a report. It runs fully in the browser ([`website/index.html`](website/index.html)). The login is a demo only and the demo company network is simulated.
+
 ## ✨ Features
 - **Real threat intelligence:** NVD CVE API 2.0, FIRST EPSS, CISA KEV (cached, dated snapshots)
 - **🤖 AI exploit predictor:** NLP model (TF-IDF + Logistic Regression) trained on 54k real CVEs to
