@@ -1,4 +1,4 @@
-"""VulnPrio AI REST API (backend).
+"""FixFirst REST API (backend).
 
 Run locally:   uvicorn api:app --reload
 Docs:          http://localhost:8000/docs   (interactive Swagger UI)
@@ -23,7 +23,7 @@ from vulnprio.ml.model import ExploitModel
 from vulnprio.remediation import compare_strategies, evaluate_patch_set, greedy_fix_plan
 
 app = FastAPI(
-    title="VulnPrio AI API",
+    title="FixFirst API",
     version=__version__,
     description="Context-aware vulnerability prioritization and attack-path analysis. "
                 "Demo data is a synthetic network with real CVE intelligence (NVD, EPSS, CISA KEV). "

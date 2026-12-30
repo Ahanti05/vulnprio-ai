@@ -1,4 +1,4 @@
-"""VulnPrio AI dashboard. Run with:  streamlit run app.py"""
+"""FixFirst dashboard. Run with:  streamlit run app.py"""
 from __future__ import annotations
 
 import html
@@ -20,7 +20,7 @@ from vulnprio.loader import load_dataset, prepare_dataset
 from vulnprio.ml.model import ExploitModel
 from vulnprio.remediation import compare_strategies, evaluate_patch_set, greedy_fix_plan
 
-st.set_page_config(page_title="VulnPrio AI", page_icon="🛡️", layout="wide",
+st.set_page_config(page_title="FixFirst", page_icon="🛡️", layout="wide",
                    initial_sidebar_state="expanded")
 
 # --------------------------------------------------------------------------- design tokens
@@ -172,7 +172,7 @@ def sample_dataset():
 
 
 with st.sidebar:
-    st.markdown("### 🛡️ VulnPrio AI")
+    st.markdown("### 🛡️ FixFirst")
     st.caption("Context-aware vulnerability prioritization & attack-path analysis")
     source = st.radio("Data source", ["Sample network (synthetic)", "Upload my CSVs"])
     dataset = None
@@ -559,5 +559,5 @@ Defensive decision-support only: nothing is scanned or exploited. The demo netwo
 A modelled path is a planning aid, not proof that an attack is possible.
 """)
 
-st.markdown('<div class="footer">VulnPrio AI · B.Tech CSE Major Project 2026–27 · Synthetic network, real CVE '
+st.markdown('<div class="footer">FixFirst · B.Tech CSE Major Project 2026–27 · Synthetic network, real CVE '
             'intelligence · For authorised, defensive use only.</div>', unsafe_allow_html=True)

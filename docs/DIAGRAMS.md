@@ -13,7 +13,7 @@ flowchart LR
   EPSS([FIRST EPSS API])
   KEV([CISA KEV feed])
   ORG([Organisation data<br/>assets, network flows, scan findings])
-  SYS((VulnPrio AI<br/>system))
+  SYS((FixFirst<br/>system))
   NVD -- CVE records --> SYS
   EPSS -- exploit probabilities --> SYS
   KEV -- known-exploited list --> SYS
@@ -48,7 +48,7 @@ flowchart TB
 flowchart LR
   A((Security<br/>analyst))
   AD((Admin))
-  subgraph VulnPrio AI
+  subgraph FixFirst
     U1([Upload assets, network and findings])
     U2([Refresh threat intelligence])
     U3([View ranked findings with reasons])
